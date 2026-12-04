@@ -1,0 +1,27 @@
+# Compiled object files and dependency files
+build/
+*.o
+*.obj
+*.d
+
+ARCHITECTURE.md
+GUIDE.md
+
+# Executables
+bin/
+chess
+chess_tests
+
+# CMake generated files (if CMake is used)
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# Debug / Editor / OS artifacts
+*.out
+core
+vgcore.*
+.DS_Store
+*~
