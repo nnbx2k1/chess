@@ -9,8 +9,8 @@ GUIDE.md
 
 # Executables
 bin/
-chess
-chess_tests
+/chess
+/chess_tests
 
 # CMake generated files (if CMake is used)
 cmake-build-*/
@@ -21,7 +21,6 @@ compile_commands.json
 
 # Debug / Editor / OS artifacts
 *.out
-core
 vgcore.*
 .DS_Store
 *~
