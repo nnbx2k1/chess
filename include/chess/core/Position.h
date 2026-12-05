@@ -1,3 +1,6 @@
+#ifndef CHESS_CORE_POSITION_H
+#define CHESS_CORE_POSITION_H
+
 #include <string>
 namespace chess
 {
@@ -24,3 +27,5 @@ namespace chess
         static Position fromAlgerbaic(const std::string &str);
     };
 }
+
+#endif  

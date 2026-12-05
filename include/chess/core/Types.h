@@ -1,6 +1,5 @@
 #ifndef CHESS_CORE_TYPES
-#define CHESS_C
-
+#define CHESS_CORE_TYPES
 namespace chess
 {
     enum class Color

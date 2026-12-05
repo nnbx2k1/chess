@@ -21,10 +21,7 @@ namespace chess
 
     std::string Position::toAlgerbaic() const
     {
-
-        char row = static_cast<char>('a' + col_);
-        char col = static_cast<char>('1' + row_);
-        return std::string{row, col};
+        return std::string{static_cast<char>('a' + col_), static_cast<char>('1' + row_)};
     }
 
     Position Position::offset(int dRow, int dCol) const
@@ -51,5 +48,7 @@ namespace chess
 
         int col = static_cast<int>(str[0] - 'a');
         int row = static_cast<int>(str[1] - '1');
+
+        return Position(row,col);
     }
 }
