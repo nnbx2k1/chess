@@ -78,12 +78,7 @@ namespace chess
 
             if (cmd == "save")
             {
-                std::string filename;
-                if (!(iss >> filename))
-                {
-                    filename = "saves/save.fen";
-                }
-                return PlayerAction{PlayerActionType::Save, {}, filename};
+                return PlayerAction{PlayerActionType::Save, {}, "saves/save.fen"};
             }
 
             if (cmd == "help")
@@ -114,7 +109,7 @@ namespace chess
                 }
                 else
                 {
-                    std::cout << "Commands: <from> <to> [q|r|b|n], help <sq>, undo, save [file], quit\n";
+                    std::cout << "Commands: <from> <to> [q|r|b|n], help <sq>, undo, save, quit\n";
                 }
                 continue;
             }

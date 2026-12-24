@@ -8,7 +8,10 @@ namespace chess
     class ConsoleRenderer : public IRenderer
     {
     public:
-        void renderBoard(const Board& board) const override;
+        void renderBoard(
+            const Board& board,
+            const Move* lastMove = nullptr,
+            const Position* checkedKing = nullptr) const override;
         void renderMessage(const std::string& message) const override;
     };
 }

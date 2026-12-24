@@ -28,8 +28,8 @@ namespace chess
             std::unique_ptr<IPlayer> black,
             std::unique_ptr<IRenderer> renderer);
 
-        bool saveGame(const std::string& filepath) const;
-        bool loadGame(const std::string& filepath);
+        bool saveGame(const std::string& filepath = "saves/save.fen") const;
+        bool loadGame(const std::string& filepath = "saves/save.fen");
         void run();
     };
 }

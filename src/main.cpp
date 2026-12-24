@@ -10,10 +10,13 @@ int main()
 {
     while (true)
     {
-        std::cout << "=== Chess ===\n";
-        std::cout << "1. Start New 2-Player Game\n";
-        std::cout << "2. Load Saved Game (saves/save.fen)\n";
-        std::cout << "3. Quit\n";
+        std::cout << "\n┌─────────────────────────────┐\n";
+        std::cout << "│          ♛ CHESS ♔          │\n";
+        std::cout << "├─────────────────────────────┤\n";
+        std::cout << "│ 1. Start New 2-Player Game  │\n";
+        std::cout << "│ 2. Load Saved Game          │\n";
+        std::cout << "│ 3. Quit                     │\n";
+        std::cout << "└─────────────────────────────┘\n";
         std::cout << "Choice: ";
 
         int choice = 0;
@@ -61,9 +64,9 @@ int main()
                 std::make_unique<chess::HumanPlayer>("White", chess::Color::White),
                 std::make_unique<chess::HumanPlayer>("Black", chess::Color::Black),
                 std::make_unique<chess::ConsoleRenderer>());
-            if (!game.loadGame("saves/save.fen"))
+            if (!game.loadGame())
             {
-                std::cout << "Could not load saves/save.fen.\n";
+                std::cout << "Could not load saves/save.fen (no valid save found).\n";
                 continue;
             }
             game.run();

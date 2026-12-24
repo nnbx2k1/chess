@@ -167,11 +167,11 @@ static void testHumanPlayer()
     assert(action.type == PlayerActionType::PlayMove);
     assert(action.move.toString() == "e2e4");
 
-    std::istringstream cmdInput("save test.fen\nundo\nquit\n");
+    std::istringstream cmdInput("save\nundo\nquit\n");
     HumanPlayer cmdPlayer("Bob", Color::Black, cmdInput);
     auto a1 = cmdPlayer.getNextAction(board, board.getLegalMoves(Color::Black));
     assert(a1.type == PlayerActionType::Save);
-    assert(a1.filename == "test.fen");
+    assert(a1.filename == "saves/save.fen");
     auto a2 = cmdPlayer.getNextAction(board, board.getLegalMoves(Color::Black));
     assert(a2.type == PlayerActionType::Undo);
     auto a3 = cmdPlayer.getNextAction(board, board.getLegalMoves(Color::Black));
