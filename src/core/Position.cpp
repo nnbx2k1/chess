@@ -1,8 +1,10 @@
-#include <../include/chess/core/Position.h>
+#include "chess/core/Position.h"
 
 namespace chess
 {
-    Position::Position(int row, int col) : row_{row}, col_{col} {};
+    Position::Position(int row, int col) : row_(row), col_(col)
+    {
+    }
 
     int Position::getRow() const
     {
@@ -16,11 +18,15 @@ namespace chess
 
     bool Position::isValid() const
     {
-        return col_ >= 0 && col_ < 8 && row_ >= 0 && row_ < 8;
+        return row_ >= 0 && row_ < 8 && col_ >= 0 && col_ < 8;
     }
 
-    std::string Position::toAlgerbaic() const
+    std::string Position::toAlgebraic() const
     {
+        if (!isValid())
+        {
+            return "invalid";
+        }
         return std::string{static_cast<char>('a' + col_), static_cast<char>('1' + row_)};
     }
 
@@ -29,17 +35,17 @@ namespace chess
         return Position(row_ + dRow, col_ + dCol);
     }
 
-    bool Position::operator==(const Position &other) const
+    bool Position::operator==(const Position& other) const
     {
-        return (col_ == other.getCol()) && (row_ == other.getRow());
+        return row_ == other.row_ && col_ == other.col_;
     }
 
-    bool Position::operator!=(const Position &other) const
+    bool Position::operator!=(const Position& other) const
     {
-        return (col_ != other.getCol()) || (row_ != other.getRow());
+        return !(*this == other);
     }
-    
-    Position Position::fromAlgerbaic(const std::string &str)
+
+    Position Position::fromAlgebraic(const std::string& str)
     {
         if (str.size() != 2)
         {
@@ -49,6 +55,12 @@ namespace chess
         int col = static_cast<int>(str[0] - 'a');
         int row = static_cast<int>(str[1] - '1');
 
-        return Position(row,col);
+        return Position(row, col);
+    }
+
+    std::ostream& operator<<(std::ostream& os, const Position& pos)
+    {
+        os << pos.toAlgebraic();
+        return os;
     }
 }

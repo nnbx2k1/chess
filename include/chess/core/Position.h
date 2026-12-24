@@ -1,31 +1,34 @@
 #ifndef CHESS_CORE_POSITION_H
 #define CHESS_CORE_POSITION_H
 
+#include <ostream>
 #include <string>
+
 namespace chess
 {
     class Position
     {
-
-        private:
+    private:
         int row_{-1};
         int col_{-1};
-        
-        public:
+
+    public:
         Position() = default;
         Position(int row, int col);
 
         int getRow() const;
         int getCol() const;
         bool isValid() const;
-        std::string toAlgerbaic() const;
+        std::string toAlgebraic() const;
         Position offset(int dRow, int dCol) const;
 
-        bool operator==(const Position &other) const;
-        bool operator!=(const Position &other) const;
+        bool operator==(const Position& other) const;
+        bool operator!=(const Position& other) const;
 
-        static Position fromAlgerbaic(const std::string &str);
+        static Position fromAlgebraic(const std::string& str);
     };
+
+    std::ostream& operator<<(std::ostream& os, const Position& pos);
 }
 
-#endif  
+#endif

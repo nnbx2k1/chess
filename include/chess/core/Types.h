@@ -1,11 +1,12 @@
-#ifndef CHESS_CORE_TYPES
-#define CHESS_CORE_TYPES
+#ifndef CHESS_CORE_TYPES_H
+#define CHESS_CORE_TYPES_H
+
 namespace chess
 {
     enum class Color
     {
-        Black,
         White,
+        Black,
         None
     };
 
@@ -13,9 +14,9 @@ namespace chess
     {
         Pawn,
         Rook,
-        Queen,
         Knight,
         Bishop,
+        Queen,
         King,
         None
     };
@@ -24,7 +25,7 @@ namespace chess
     {
         Normal,
         DoublePawnPush,
-        EnPassent,
+        EnPassant,
         CastleKingSide,
         CastleQueenSide,
         Promotion
@@ -40,15 +41,16 @@ namespace chess
 
     inline Color oppositeColor(Color c)
     {
-        if (c == Color::Black)
-        {
-            return Color::White;
-        }
         if (c == Color::White)
         {
             return Color::Black;
         }
+        if (c == Color::Black)
+        {
+            return Color::White;
+        }
         return Color::None;
     }
 }
+
 #endif

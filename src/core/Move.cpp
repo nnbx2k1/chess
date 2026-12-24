@@ -1,17 +1,18 @@
-#include <chess/core/Move.h>
+#include "chess/core/Move.h"
 
 namespace chess
 {
-    Move::Move(const Position &from, const Position &to, MoveType type, PieceType promotion) : from_{from}, to_{to}, type_{type}, promotion_{promotion}
+    Move::Move(const Position& from, const Position& to, MoveType type, PieceType promotion)
+        : from_(from), to_(to), type_(type), promotion_(promotion)
     {
     }
 
-    const Position &Move::getFrome() const
+    const Position& Move::getFrom() const
     {
         return from_;
     }
 
-    const Position &Move::getTo() const
+    const Position& Move::getTo() const
     {
         return to_;
     }
@@ -28,8 +29,7 @@ namespace chess
 
     std::string Move::toString() const
     {
-
-        std::string result = from_.toAlgerbaic()+ to_.toAlgerbaic();
+        std::string result = from_.toAlgebraic() + to_.toAlgebraic();
         if (type_ == MoveType::Promotion)
         {
             switch (promotion_)
@@ -50,10 +50,11 @@ namespace chess
                 break;
             }
         }
-        return result + "\n";
+        return result;
     }
 
-    bool Move::operator==(const Move& other)const{
+    bool Move::operator==(const Move& other) const
+    {
         return from_ == other.from_ && to_ == other.to_ && type_ == other.type_ && promotion_ == other.promotion_;
     }
 }
