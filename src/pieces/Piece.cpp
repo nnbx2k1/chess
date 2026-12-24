@@ -27,6 +27,18 @@ namespace chess
         hasMoved_ = moved;
     }
 
+    bool Piece::attacks(const Position& from, const Position& target, const Board& board) const
+    {
+        for (const Move& move : getPseudoLegalMoves(from, board))
+        {
+            if (move.getTo() == target)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     void Piece::addSlidingMoves(
         const Position& from,
         const Board& board,
@@ -39,20 +51,16 @@ namespace chess
             while (curr.isValid())
             {
                 const Piece* target = board.getPieceAt(curr);
-                if (target == nullptr)
-                {
-                    moves.emplace_back(from, curr);
-                    curr = curr.offset(dir.first, dir.second);
-                }
-                else if (target->getColor() != color_)
-                {
-                    moves.emplace_back(from, curr);
-                    break;
-                }
-                else
+                if (target != nullptr && target->getColor() == color_)
                 {
                     break;
                 }
+                moves.emplace_back(from, curr);
+                if (target != nullptr)
+                {
+                    break;
+                }
+                curr = curr.offset(dir.first, dir.second);
             }
         }
     }

@@ -23,14 +23,19 @@ namespace chess
         History<std::pair<Board, Color>> snapshots_;
         History<Move> moveHistory_;
 
+        void playMove(const Move& move);
+        void undo();
+        bool showTurn(GameStatus status, const std::string& message) const;
+        std::string saveMessage(const std::string& path) const;
+
     public:
         Game(
             std::unique_ptr<IPlayer> white,
             std::unique_ptr<IPlayer> black,
             std::unique_ptr<IRenderer> renderer);
 
-        bool saveGame(const std::string& filepath = "saves/save.fen") const;
-        bool loadGame(const std::string& filepath = "saves/save.fen");
+        bool saveGame(const std::string& filepath = "save.fen") const;
+        bool loadGame(const std::string& filepath = "save.fen");
         void run();
     };
 }

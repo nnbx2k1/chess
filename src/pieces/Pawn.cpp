@@ -1,5 +1,9 @@
 #include "chess/pieces/Pawn.h"
 #include "chess/core/Board.h"
+#include "chess/pieces/Bishop.h"
+#include "chess/pieces/Knight.h"
+#include "chess/pieces/Queen.h"
+#include "chess/pieces/Rook.h"
 
 namespace chess
 {
@@ -17,72 +21,83 @@ namespace chess
         return std::make_unique<Pawn>(*this);
     }
 
-    static void addPromotionMoves(const Position& from, const Position& to, std::vector<Move>& moves)
+    bool Pawn::attacks(const Position& from, const Position& target, const Board&) const
     {
-        moves.emplace_back(from, to, MoveType::Promotion, PieceType::Queen);
-        moves.emplace_back(from, to, MoveType::Promotion, PieceType::Rook);
-        moves.emplace_back(from, to, MoveType::Promotion, PieceType::Bishop);
-        moves.emplace_back(from, to, MoveType::Promotion, PieceType::Knight);
+        int direction = color_ == Color::White ? 1 : -1;
+        return from.offset(direction, -1) == target || from.offset(direction, 1) == target;
+    }
+
+    std::unique_ptr<Piece> Pawn::promote(Color color, PieceType type)
+    {
+        switch (type)
+        {
+        case PieceType::Rook:
+            return std::make_unique<Rook>(color);
+        case PieceType::Bishop:
+            return std::make_unique<Bishop>(color);
+        case PieceType::Knight:
+            return std::make_unique<Knight>(color);
+        default:
+            return std::make_unique<Queen>(color);
+        }
+    }
+
+    void Pawn::addMove(const Position& from, const Position& to, std::vector<Move>& moves) const
+    {
+        int lastRow = color_ == Color::White ? 7 : 0;
+        if (to.getRow() != lastRow)
+        {
+            moves.emplace_back(from, to);
+            return;
+        }
+
+        for (PieceType type : {PieceType::Queen, PieceType::Rook, PieceType::Bishop, PieceType::Knight})
+        {
+            moves.emplace_back(from, to, MoveType::Promotion, type);
+        }
     }
 
     std::vector<Move> Pawn::getPseudoLegalMoves(const Position& from, const Board& board) const
     {
         std::vector<Move> moves;
-        int dir = (color_ == Color::White) ? 1 : -1;
-        int startRow = (color_ == Color::White) ? 1 : 6;
-        int promoRow = (color_ == Color::White) ? 7 : 0;
+        int direction = color_ == Color::White ? 1 : -1;
+        int startRow = color_ == Color::White ? 1 : 6;
 
-        Position oneStep = from.offset(dir, 0);
+        Position oneStep = from.offset(direction, 0);
         if (oneStep.isValid() && board.getPieceAt(oneStep) == nullptr)
         {
-            if (oneStep.getRow() == promoRow)
+            addMove(from, oneStep, moves);
+            Position twoSteps = from.offset(2 * direction, 0);
+            if (from.getRow() == startRow && board.getPieceAt(twoSteps) == nullptr)
             {
-                addPromotionMoves(from, oneStep, moves);
-            }
-            else
-            {
-                moves.emplace_back(from, oneStep);
-            }
-
-            if (from.getRow() == startRow)
-            {
-                Position twoStep = from.offset(2 * dir, 0);
-                if (twoStep.isValid() && board.getPieceAt(twoStep) == nullptr)
-                {
-                    moves.emplace_back(from, twoStep, MoveType::DoublePawnPush);
-                }
+                moves.emplace_back(from, twoSteps, MoveType::DoublePawnPush);
             }
         }
 
-        const int captureCols[2] = {-1, 1};
-        const Position& epTarget = board.getEnPassantTarget();
-
-        for (int i = 0; i < 2; ++i)
+        for (int side : {-1, 1})
         {
-            Position diag = from.offset(dir, captureCols[i]);
-            if (!diag.isValid())
+            Position to = from.offset(direction, side);
+            if (!to.isValid())
             {
                 continue;
             }
 
-            const Piece* target = board.getPieceAt(diag);
+            const Piece* target = board.getPieceAt(to);
             if (target != nullptr && target->getColor() != color_)
             {
-                if (diag.getRow() == promoRow)
-                {
-                    addPromotionMoves(from, diag, moves);
-                }
-                else
-                {
-                    moves.emplace_back(from, diag);
-                }
+                addMove(from, to, moves);
             }
-            else if (epTarget.isValid() && diag == epTarget)
+            else if (target == nullptr && to == board.getEnPassantTarget())
             {
-                moves.emplace_back(from, diag, MoveType::EnPassant);
+                const Piece* pawn = board.getPieceAt(from.offset(0, side));
+                int captureRow = color_ == Color::White ? 4 : 3;
+                if (from.getRow() == captureRow && pawn != nullptr &&
+                    pawn->getType() == PieceType::Pawn && pawn->getColor() != color_)
+                {
+                    moves.emplace_back(from, to, MoveType::EnPassant);
+                }
             }
         }
-
         return moves;
     }
 }

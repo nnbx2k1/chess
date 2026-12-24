@@ -55,7 +55,7 @@ test: $(TEST_TARGET)
 	./$(TEST_TARGET)
 
 clean:
-	rm -rf build bin
+	rm -f $(MAIN_OBJ) $(LIB_OBJS) $(TEST_OBJS) $(DEPS) $(TARGET) $(TEST_TARGET)
 
 # Auto-generated header dependencies (.d files) so editing a .h recompiles affected .cpp files
 -include $(DEPS)

@@ -1,46 +1,11 @@
 #include "chess/core/Game.h"
-#include <cstddef>
-#include <exception>
+#include "chess/utils/SavedPosition.h"
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 
 namespace chess
 {
-    static Move parseSavedMove(const std::string& str)
-    {
-        if (str.size() != 4 && str.size() != 5)
-        {
-            return Move{};
-        }
-
-        Position from = Position::fromAlgebraic(str.substr(0, 2));
-        Position to = Position::fromAlgebraic(str.substr(2, 2));
-
-        if (str.size() == 5)
-        {
-            PieceType promo = PieceType::Queen;
-            switch (str[4])
-            {
-            case 'r':
-                promo = PieceType::Rook;
-                break;
-            case 'b':
-                promo = PieceType::Bishop;
-                break;
-            case 'n':
-                promo = PieceType::Knight;
-                break;
-            case 'q':
-            default:
-                promo = PieceType::Queen;
-                break;
-            }
-            return Move(from, to, MoveType::Promotion, promo);
-        }
-
-        return Move(from, to);
-    }
-
     Game::Game(
         std::unique_ptr<IPlayer> white,
         std::unique_ptr<IPlayer> black,
@@ -57,245 +22,223 @@ namespace chess
         std::filesystem::path path(filepath);
         if (path.has_parent_path())
         {
-            std::error_code ec;
-            std::filesystem::create_directories(path.parent_path(), ec);
-            if (ec)
+            std::error_code error;
+            std::filesystem::create_directories(path.parent_path(), error);
+            if (error)
             {
                 return false;
             }
         }
 
         std::ofstream out(filepath);
-        if (!out.is_open())
+        if (!out)
         {
             return false;
         }
 
-        const Position& ep = board_.getEnPassantTarget();
-        out << (currentTurn_ == Color::White ? 'W' : 'B') << '\n';
-        out << board_.serialize() << '\n';
-        out << (ep.isValid() ? ep.toAlgebraic() : "-") << '\n';
-        out << snapshots_.size() << '\n';
-
-        auto moveIt = moveHistory_.begin();
-        for (const auto& snap : snapshots_)
+        SavedPosition(board_, currentTurn_).write(out, '\n');
+        out << '\n' << snapshots_.size() << '\n';
+        auto move = moveHistory_.begin();
+        for (const auto& snapshot : snapshots_)
         {
-            const Position& snapEp = snap.first.getEnPassantTarget();
-            std::string moveStr = "-";
-            if (moveIt != moveHistory_.end())
-            {
-                moveStr = moveIt->toString();
-                ++moveIt;
-            }
-            out << (snap.second == Color::White ? 'W' : 'B') << ' '
-                << snap.first.serialize() << ' '
-                << (snapEp.isValid() ? snapEp.toAlgebraic() : "-") << ' '
-                << moveStr << '\n';
+            SavedPosition(snapshot.first, snapshot.second).write(out, ' ');
+            out << ' ' << move->toString() << '\n';
+            ++move;
         }
-
+        out.flush();
         return out.good();
+    }
+
+    static bool findSavedMove(const Board& board, Color turn, const std::string& text, Move& move)
+    {
+        Position from = Position::fromAlgebraic(text.substr(0, 2));
+        const Piece* piece = board.getPieceAt(from);
+        if (!piece || piece->getColor() != turn)
+        {
+            return false;
+        }
+        for (const Move& choice : board.getLegalMovesFrom(from))
+        {
+            if (choice.toString() == text)
+            {
+                move = choice;
+                return true;
+            }
+        }
+        return false;
     }
 
     bool Game::loadGame(const std::string& filepath)
     {
         std::ifstream in(filepath);
-        if (!in.is_open())
+        SavedPosition current;
+        if (!current.read(in))
         {
             return false;
         }
 
-        std::string turnStr;
-        std::string fen;
-        if (!(in >> turnStr >> fen))
+        int count = 0;
+        in >> std::ws;
+        if (!in.eof() && (!(in >> count) || count < 0))
         {
             return false;
         }
 
-        if (turnStr != "W" && turnStr != "B")
+        Board board;
+        Color turn = Color::White;
+        History<std::pair<Board, Color>> snapshots;
+        History<Move> moves;
+        if (count == 0 && !current.restore(board, turn))
         {
             return false;
         }
 
-        Board loadedBoard;
-        try
+        for (int i = 0; i < count; ++i)
         {
-            loadedBoard.deserialize(fen);
-        }
-        catch (const std::exception&)
-        {
-            return false;
-        }
-
-        std::string epStr;
-        if (in >> epStr && epStr != "-")
-        {
-            Position ep = Position::fromAlgebraic(epStr);
-            if (ep.isValid())
+            SavedPosition previous;
+            std::string text;
+            if (!previous.read(in) || !(in >> text))
             {
-                loadedBoard.setEnPassantTarget(ep);
+                return false;
             }
-        }
-
-        History<std::pair<Board, Color>> loadedSnapshots;
-        History<Move> loadedMoves;
-        std::size_t historyCount = 0;
-
-        if (in >> historyCount)
-        {
-            for (std::size_t i = 0; i < historyCount; ++i)
+            if (i == 0 && !previous.restore(board, turn))
             {
-                std::string snapTurn;
-                std::string snapFen;
-                std::string snapEpStr;
-                std::string moveStr;
-
-                if (!(in >> snapTurn >> snapFen >> snapEpStr >> moveStr))
-                {
-                    return false;
-                }
-                if (snapTurn != "W" && snapTurn != "B")
-                {
-                    return false;
-                }
-
-                Board snapBoard;
-                try
-                {
-                    snapBoard.deserialize(snapFen);
-                }
-                catch (const std::exception&)
-                {
-                    return false;
-                }
-
-                if (snapEpStr != "-")
-                {
-                    Position snapEp = Position::fromAlgebraic(snapEpStr);
-                    if (snapEp.isValid())
-                    {
-                        snapBoard.setEnPassantTarget(snapEp);
-                    }
-                }
-
-                Color snapColor = (snapTurn == "W") ? Color::White : Color::Black;
-                loadedSnapshots.push(std::make_pair(std::move(snapBoard), snapColor));
-
-                if (moveStr != "-")
-                {
-                    Move parsedMove = parseSavedMove(moveStr);
-                    if (!parsedMove.getFrom().isValid() || !parsedMove.getTo().isValid())
-                    {
-                        return false;
-                    }
-                    loadedMoves.push(parsedMove);
-                }
+                return false;
             }
+            if (!previous.matches(board, turn))
+            {
+                return false;
+            }
+
+            Move move;
+            if (!findSavedMove(board, turn, text, move))
+            {
+                return false;
+            }
+            snapshots.push({board, turn});
+            moves.push(move);
+            board.movePiece(move);
+            turn = oppositeColor(turn);
         }
 
-        board_ = std::move(loadedBoard);
-        currentTurn_ = (turnStr == "W") ? Color::White : Color::Black;
-        snapshots_ = std::move(loadedSnapshots);
-        moveHistory_ = std::move(loadedMoves);
+        in >> std::ws;
+        if (!in.eof() || !current.matches(board, turn))
+        {
+            return false;
+        }
+
+        board_ = std::move(board);
+        currentTurn_ = turn;
+        snapshots_ = std::move(snapshots);
+        moveHistory_ = std::move(moves);
         return true;
+    }
+
+    std::string Game::saveMessage(const std::string& path) const
+    {
+        if (saveGame(path))
+        {
+            return "Game saved to " + path;
+        }
+        return "Failed to save game to " + path;
+    }
+
+    void Game::playMove(const Move& move)
+    {
+        snapshots_.push({board_, currentTurn_});
+        moveHistory_.push(move);
+        board_.movePiece(move);
+        currentTurn_ = oppositeColor(currentTurn_);
+    }
+
+    void Game::undo()
+    {
+        auto previous = snapshots_.pop();
+        board_ = std::move(previous.first);
+        currentTurn_ = previous.second;
+        moveHistory_.pop();
+    }
+
+    bool Game::showTurn(GameStatus status, const std::string& message) const
+    {
+        const Move* lastMove = moveHistory_.empty() ? nullptr : &moveHistory_.peek();
+        bool inCheck = status == GameStatus::Check || status == GameStatus::Checkmate;
+        Position king = board_.findKing(currentTurn_);
+        renderer_->renderBoard(board_, lastMove, inCheck ? &king : nullptr);
+        if (!message.empty())
+        {
+            renderer_->renderMessage(message);
+        }
+
+        if (status == GameStatus::Checkmate)
+        {
+            const auto& winner = currentTurn_ == Color::White ? blackPlayer_ : whitePlayer_;
+            renderer_->renderMessage("Checkmate! " + winner->getName() + " wins!");
+            return true;
+        }
+        if (status == GameStatus::Stalemate)
+        {
+            renderer_->renderMessage("Stalemate! It is a draw.");
+            return true;
+        }
+        if (status == GameStatus::Check)
+        {
+            renderer_->renderMessage("Check!");
+        }
+        return false;
     }
 
     void Game::run()
     {
-        const std::string defaultSave = "saves/save.fen";
-        std::string statusMessage = "Commands: <from> <to> [q|r|b|n], help <sq>, undo, save, quit (auto-saves to saves/save.fen)";
+        const std::string defaultSave = "save.fen";
+        std::string message = "Commands: e2 e4, help <square>, undo, save [file], quit";
 
         while (true)
         {
-            GameStatus status = board_.getGameStatus(currentTurn_);
-            const Move* lastMovePtr = moveHistory_.empty() ? nullptr : &moveHistory_.peek();
-            Position checkedKingPos;
-            const Position* checkedKingPtr = nullptr;
-
-            if (status == GameStatus::Check || status == GameStatus::Checkmate)
+            auto legalMoves = board_.getLegalMoves(currentTurn_);
+            GameStatus status = board_.getGameStatus(currentTurn_, legalMoves);
+            if (showTurn(status, message))
             {
-                checkedKingPos = board_.findKing(currentTurn_);
-                if (checkedKingPos.isValid())
-                {
-                    checkedKingPtr = &checkedKingPos;
-                }
+                return;
             }
+            message.clear();
 
-            renderer_->renderBoard(board_, lastMovePtr, checkedKingPtr);
-
-            if (!statusMessage.empty())
-            {
-                renderer_->renderMessage(statusMessage);
-                statusMessage.clear();
-            }
-
-            if (status == GameStatus::Checkmate)
-            {
-                Color winner = oppositeColor(currentTurn_);
-                std::string winnerName = (winner == Color::White) ? whitePlayer_->getName() : blackPlayer_->getName();
-                renderer_->renderMessage("Checkmate! " + winnerName + " wins!");
-                break;
-            }
-            if (status == GameStatus::Stalemate)
-            {
-                renderer_->renderMessage("Stalemate! It is a draw.");
-                break;
-            }
-            if (status == GameStatus::Check)
-            {
-                renderer_->renderMessage("Check!");
-            }
-
-            IPlayer* activePlayer = (currentTurn_ == Color::White) ? whitePlayer_.get() : blackPlayer_.get();
-            std::vector<Move> legalMoves = board_.getLegalMoves(currentTurn_);
-            PlayerAction action = activePlayer->getNextAction(board_, legalMoves);
-
+            const auto& player = currentTurn_ == Color::White ? whitePlayer_ : blackPlayer_;
+            PlayerAction action = player->getNextAction(board_, legalMoves);
             if (action.type == PlayerActionType::Quit)
             {
-                saveGame(defaultSave);
-                renderer_->renderMessage("Game saved to " + defaultSave);
+                renderer_->renderMessage(saveMessage(defaultSave));
                 renderer_->renderMessage("Game ended.");
-                break;
+                return;
             }
-
             if (action.type == PlayerActionType::Save)
             {
-                if (saveGame(defaultSave))
-                {
-                    statusMessage = "Game saved to " + defaultSave;
-                }
-                else
-                {
-                    statusMessage = "Failed to save game to " + defaultSave;
-                }
+                message = saveMessage(std::filesystem::path(action.filename).filename().string());
                 continue;
             }
-
             if (action.type == PlayerActionType::Undo)
             {
                 if (snapshots_.empty())
                 {
-                    statusMessage = "Nothing to undo.";
+                    message = "Nothing to undo.";
+                    continue;
                 }
-                else
-                {
-                    auto previous = snapshots_.pop();
-                    board_ = std::move(previous.first);
-                    currentTurn_ = previous.second;
-                    if (!moveHistory_.empty())
-                    {
-                        moveHistory_.pop();
-                    }
-                    saveGame(defaultSave);
-                    statusMessage = "Move undone.";
-                }
-                continue;
+                undo();
+                message = "Move undone.";
             }
-
-            snapshots_.push(std::make_pair(board_, currentTurn_));
-            moveHistory_.push(action.move);
-            board_.movePiece(action.move);
-            currentTurn_ = oppositeColor(currentTurn_);
-            saveGame(defaultSave);
+            else
+            {
+                if (std::find(legalMoves.begin(), legalMoves.end(), action.move) == legalMoves.end())
+                {
+                    message = "Illegal move, try again.";
+                    continue;
+                }
+                playMove(action.move);
+            }
+            if (!saveGame(defaultSave))
+            {
+                message = "Failed to save game to " + defaultSave;
+            }
         }
     }
 }

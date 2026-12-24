@@ -19,6 +19,9 @@ namespace chess
         std::array<std::array<std::unique_ptr<Piece>, 8>, 8> grid_;
         Position enPassantTarget_{-1, -1};
 
+        void setupSide(Color color, int backRow, int pawnRow);
+        std::unique_ptr<Piece> applyMove(const Move& move);
+
     public:
         Board() = default;
         ~Board() override = default;
@@ -45,6 +48,7 @@ namespace chess
         std::vector<Move> getLegalMovesFrom(const Position& from) const;
         std::vector<Move> getLegalMoves(Color color) const;
         GameStatus getGameStatus(Color sideToMove) const;
+        GameStatus getGameStatus(Color sideToMove, const std::vector<Move>& legalMoves) const;
 
         std::string serialize() const override;
         void deserialize(const std::string& data) override;

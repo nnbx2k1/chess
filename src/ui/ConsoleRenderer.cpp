@@ -8,55 +8,18 @@
 
 namespace chess
 {
-    static const char* getPieceGlyph(const Piece* piece)
+    static int squareColor(const Position& pos, const Move* lastMove, const Position* checkedKing)
     {
-        if (piece->getColor() == Color::White)
+        bool light = (pos.getRow() + pos.getCol()) % 2 != 0;
+        if (checkedKing && pos == *checkedKing)
         {
-            switch (piece->getType())
-            {
-            case PieceType::King:
-                return "♔";
-            case PieceType::Queen:
-                return "♕";
-            case PieceType::Rook:
-                return "♖";
-            case PieceType::Bishop:
-                return "♗";
-            case PieceType::Knight:
-                return "♘";
-            case PieceType::Pawn:
-                return "♙";
-            default:
-                return " ";
-            }
+            return 210;
         }
-
-        switch (piece->getType())
+        if (lastMove && (pos == lastMove->getFrom() || pos == lastMove->getTo()))
         {
-        case PieceType::King:
-            return "♚";
-        case PieceType::Queen:
-            return "♛";
-        case PieceType::Rook:
-            return "♜";
-        case PieceType::Bishop:
-            return "♝";
-        case PieceType::Knight:
-            return "♞";
-        case PieceType::Pawn:
-            return "♟";
-        default:
-            return " ";
+            return light ? 228 : 185;
         }
-    }
-
-    static bool isLastMoveSquare(const Position& pos, const Move* lastMove)
-    {
-        if (lastMove == nullptr)
-        {
-            return false;
-        }
-        return pos == lastMove->getFrom() || pos == lastMove->getTo();
+        return light ? 252 : 108;
     }
 
     void ConsoleRenderer::renderBoard(
@@ -64,6 +27,10 @@ namespace chess
         const Move* lastMove,
         const Position* checkedKing) const
     {
+        static const std::unordered_map<char, std::string> symbols = {
+            {'K', "♔"}, {'Q', "♕"}, {'R', "♖"}, {'B', "♗"}, {'N', "♘"}, {'P', "♙"},
+            {'k', "♚"}, {'q', "♛"}, {'r', "♜"}, {'b', "♝"}, {'n', "♞"}, {'p', "♟"}
+        };
         static const std::unordered_map<PieceType, int> pieceValues = {
             {PieceType::Pawn, 1},
             {PieceType::Knight, 3},
@@ -87,41 +54,24 @@ namespace chess
             for (int c = 0; c < 8; ++c)
             {
                 Position pos(r, c);
-                bool isLight = ((r + c) % 2) != 0;
-                bool isCheckSquare = (checkedKing != nullptr && pos == *checkedKing);
-                bool isHighlighted = isLastMoveSquare(pos, lastMove);
-
-                int bgCode = isLight ? 252 : 108;
-                if (isCheckSquare)
-                {
-                    bgCode = 210;
-                }
-                else if (isHighlighted)
-                {
-                    bgCode = isLight ? 228 : 185;
-                }
-
+                int background = squareColor(pos, lastMove, checkedKing);
                 const Piece* piece = board.getPieceAt(pos);
+                std::string symbol = piece ? symbols.at(piece->getSymbol()) : ".";
+                oss << "\033[48;5;" << background << ";38;5;16m " << symbol << " \033[0m";
+
                 if (piece == nullptr)
                 {
-                    oss << "\033[48;5;" << bgCode << "m   \033[0m";
+                    continue;
+                }
+
+                int value = pieceValues.at(piece->getType());
+                if (piece->getColor() == Color::White)
+                {
+                    whiteMaterial += value;
                 }
                 else
                 {
-                    oss << "\033[48;5;" << bgCode << ";38;5;16m " << getPieceGlyph(piece) << " \033[0m";
-
-                    auto it = pieceValues.find(piece->getType());
-                    if (it != pieceValues.end())
-                    {
-                        if (piece->getColor() == Color::White)
-                        {
-                            whiteMaterial += it->second;
-                        }
-                        else if (piece->getColor() == Color::Black)
-                        {
-                            blackMaterial += it->second;
-                        }
-                    }
+                    blackMaterial += value;
                 }
             }
             oss << "│ " << (r + 1) << '\n';

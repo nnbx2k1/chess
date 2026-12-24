@@ -1,85 +1,122 @@
+#include <filesystem>
 #include <iostream>
-#include <limits>
 #include <memory>
+#include <sstream>
 #include <string>
 #include "chess/core/Game.h"
 #include "chess/players/HumanPlayer.h"
 #include "chess/ui/ConsoleRenderer.h"
 
-int main()
+namespace fs = std::filesystem;
+
+static void useGameFolder(const char* executable)
 {
+    std::error_code error;
+    fs::path path = fs::canonical("/proc/self/exe", error);
+    if (error)
+    {
+        path = fs::absolute(executable);
+    }
+    fs::current_path(path.parent_path());
+}
+
+static std::string readSavePath(std::istream& input)
+{
+    std::string name;
+    if (!std::getline(input >> std::ws, name))
+    {
+        return "save.fen";
+    }
+
+    fs::path path = fs::path(name).filename();
+    if (!path.has_extension() && !fs::exists(path))
+    {
+        path += ".fen";
+    }
+    return path.string();
+}
+
+static void showMenu()
+{
+    std::cout << "\n┌─────────────────────────────┐\n";
+    std::cout << "│          ♛ CHESS ♔          │\n";
+    std::cout << "├─────────────────────────────┤\n";
+    std::cout << "│ 1. Start New 2-Player Game  │\n";
+    std::cout << "│ 2. Load Saved Game [file]   │\n";
+    std::cout << "│ 3. Quit                     │\n";
+    std::cout << "└─────────────────────────────┘\n";
+    std::cout << "Choice: ";
+}
+
+static std::string readName(const std::string& color)
+{
+    std::cout << color << " player name: ";
+    std::string name;
+    std::getline(std::cin, name);
+    return name.empty() ? color : name;
+}
+
+int main(int argc, char* argv[])
+{
+    if (argc > 0)
+    {
+        useGameFolder(argv[0]);
+    }
+
     while (true)
     {
-        std::cout << "\n┌─────────────────────────────┐\n";
-        std::cout << "│          ♛ CHESS ♔          │\n";
-        std::cout << "├─────────────────────────────┤\n";
-        std::cout << "│ 1. Start New 2-Player Game  │\n";
-        std::cout << "│ 2. Load Saved Game          │\n";
-        std::cout << "│ 3. Quit                     │\n";
-        std::cout << "└─────────────────────────────┘\n";
-        std::cout << "Choice: ";
-
-        int choice = 0;
-        if (!(std::cin >> choice))
-        {
-            if (std::cin.eof())
-            {
-                return 0;
-            }
-            std::cin.clear();
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-            std::cout << "Invalid choice.\n";
-            continue;
-        }
-        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-
-        if (choice == 1)
-        {
-            std::string whiteName;
-            std::string blackName;
-
-            std::cout << "White player name: ";
-            std::getline(std::cin, whiteName);
-            if (whiteName.empty())
-            {
-                whiteName = "White";
-            }
-
-            std::cout << "Black player name: ";
-            std::getline(std::cin, blackName);
-            if (blackName.empty())
-            {
-                blackName = "Black";
-            }
-
-            chess::Game game(
-                std::make_unique<chess::HumanPlayer>(whiteName, chess::Color::White),
-                std::make_unique<chess::HumanPlayer>(blackName, chess::Color::Black),
-                std::make_unique<chess::ConsoleRenderer>());
-            game.run();
-        }
-        else if (choice == 2)
-        {
-            chess::Game game(
-                std::make_unique<chess::HumanPlayer>("White", chess::Color::White),
-                std::make_unique<chess::HumanPlayer>("Black", chess::Color::Black),
-                std::make_unique<chess::ConsoleRenderer>());
-            if (!game.loadGame())
-            {
-                std::cout << "Could not load saves/save.fen (no valid save found).\n";
-                continue;
-            }
-            game.run();
-        }
-        else if (choice == 3)
+        showMenu();
+        std::string line;
+        if (!std::getline(std::cin, line))
         {
             break;
         }
-        else
+
+        std::istringstream input(line);
+        std::string choice;
+        input >> choice;
+        if (choice == "3")
+        {
+            break;
+        }
+        if (choice != "1" && choice != "2")
         {
             std::cout << "Invalid choice.\n";
+            continue;
         }
-    }
 
+        std::string white = "White";
+        std::string black = "Black";
+        std::string filename;
+        if (choice == "1")
+        {
+            white = readName("White");
+            black = readName("Black");
+            if (!std::cin)
+            {
+                break;
+            }
+        }
+        else
+        {
+            filename = readSavePath(input);
+            if (!fs::exists(filename))
+            {
+                std::cout << "Save file not found: " << filename << '\n';
+                continue;
+            }
+        }
+
+        chess::Game game(
+            std::make_unique<chess::HumanPlayer>(white, chess::Color::White),
+            std::make_unique<chess::HumanPlayer>(black, chess::Color::Black),
+            std::make_unique<chess::ConsoleRenderer>());
+        if (choice == "2" && !game.loadGame(filename))
+        {
+            std::cout << "Unreadable or invalid save file: " << filename << '\n';
+            continue;
+        }
+        game.run();
+    }
     return 0;
 }

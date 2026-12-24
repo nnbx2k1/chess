@@ -37,6 +37,7 @@ namespace chess
         virtual char getSymbol() const = 0;
         virtual std::unique_ptr<Piece> clone() const = 0;
         virtual std::vector<Move> getPseudoLegalMoves(const Position& from, const Board& board) const = 0;
+        virtual bool attacks(const Position& from, const Position& target, const Board& board) const;
     };
 }
 

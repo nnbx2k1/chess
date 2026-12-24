@@ -2,33 +2,78 @@
 #include <algorithm>
 #include <cctype>
 #include <sstream>
-#include "chess/core/Board.h"
 
 namespace chess
 {
-    static PieceType parsePromotionChar(char ch)
+    static std::string toLower(std::string text)
     {
-        switch (static_cast<char>(std::tolower(static_cast<unsigned char>(ch))))
-        {
-        case 'r':
-            return PieceType::Rook;
-        case 'b':
-            return PieceType::Bishop;
-        case 'n':
-            return PieceType::Knight;
-        case 'q':
-        default:
-            return PieceType::Queen;
-        }
-    }
-
-    static std::string toLowerString(std::string s)
-    {
-        for (char& ch : s)
+        for (char& ch : text)
         {
             ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
         }
-        return s;
+        return text;
+    }
+
+    static void showHelp(const std::string& square, const std::vector<Move>& legalMoves)
+    {
+        if (square.empty())
+        {
+            std::cout << "Commands: e2 e4, e2e4, e7 e8 [q|r|b|n], help <square>, undo, save [file], quit\n";
+            return;
+        }
+
+        Position from = Position::fromAlgebraic(toLower(square));
+        if (!from.isValid())
+        {
+            std::cout << "Invalid square.\n";
+            return;
+        }
+
+        std::ostringstream choices;
+        for (const Move& move : legalMoves)
+        {
+            if (move.getFrom() == from)
+            {
+                choices << ' ' << move.toString();
+            }
+        }
+        if (choices.str().empty())
+        {
+            std::cout << "No legal moves from " << from << ".\n";
+        }
+        else
+        {
+            std::cout << "Legal moves from " << from << ":" << choices.str() << '\n';
+        }
+    }
+
+    static std::string readMove(std::string text, std::istream& input)
+    {
+        std::string to;
+        if (text.size() == 2 && input >> to)
+        {
+            if (to.size() != 2)
+            {
+                return "";
+            }
+            text += to;
+        }
+
+        std::string promotion;
+        if (input >> promotion)
+        {
+            if (text.size() != 4 || promotion.size() != 1)
+            {
+                return "";
+            }
+            text += promotion;
+        }
+        std::string extra;
+        if (input >> extra)
+        {
+            return "";
+        }
+        return toLower(text);
     }
 
     HumanPlayer::HumanPlayer(const std::string& name, Color color, std::istream& input)
@@ -46,7 +91,7 @@ namespace chess
         return color_;
     }
 
-    PlayerAction HumanPlayer::getNextAction(const Board& board, const std::vector<Move>& legalMoves)
+    PlayerAction HumanPlayer::getNextAction(const Board&, const std::vector<Move>& legalMoves)
     {
         while (true)
         {
@@ -54,126 +99,55 @@ namespace chess
             std::string line;
             if (!std::getline(input_, line))
             {
-                return PlayerAction{PlayerActionType::Quit, {}, {}};
+                return {PlayerActionType::Quit};
             }
 
-            std::istringstream iss(line);
-            std::string first;
-            if (!(iss >> first))
+            std::istringstream input(line);
+            std::string command;
+            if (!(input >> command))
             {
                 continue;
             }
 
-            std::string cmd = toLowerString(first);
-
-            if (cmd == "quit")
+            command = toLower(command);
+            if (command == "quit")
             {
-                return PlayerAction{PlayerActionType::Quit, {}, {}};
+                return {PlayerActionType::Quit};
             }
-
-            if (cmd == "undo")
+            if (command == "undo")
             {
-                return PlayerAction{PlayerActionType::Undo, {}, {}};
+                return {PlayerActionType::Undo};
             }
-
-            if (cmd == "save")
+            if (command == "save")
             {
-                return PlayerAction{PlayerActionType::Save, {}, "saves/save.fen"};
-            }
-
-            if (cmd == "help")
-            {
-                std::string sq;
-                if (iss >> sq)
+                std::string filename;
+                if (!std::getline(input >> std::ws, filename))
                 {
-                    Position from = Position::fromAlgebraic(toLowerString(sq));
-                    if (!from.isValid())
-                    {
-                        std::cout << "Invalid square.\n";
-                        continue;
-                    }
-                    std::vector<Move> moves = board.getLegalMovesFrom(from);
-                    if (moves.empty())
-                    {
-                        std::cout << "No legal moves from " << from << ".\n";
-                    }
-                    else
-                    {
-                        std::cout << "Legal moves from " << from << ":";
-                        for (const auto& m : moves)
-                        {
-                            std::cout << ' ' << m.toString();
-                        }
-                        std::cout << '\n';
-                    }
+                    filename = "saves/save.fen";
                 }
-                else
-                {
-                    std::cout << "Commands: <from> <to> [q|r|b|n], help <sq>, undo, save, quit\n";
-                }
+                return {PlayerActionType::Save, {}, filename};
+            }
+            if (command == "help")
+            {
+                std::string square;
+                input >> square;
+                showHelp(square, legalMoves);
                 continue;
             }
 
-            std::string fromStr;
-            std::string toStr;
-            std::string promoStr;
-            bool hasExplicitPromo = false;
-            PieceType promoType = PieceType::Queen;
-
-            if (cmd.size() == 4 || cmd.size() == 5)
+            std::string text = readMove(command, input);
+            auto it = std::find_if(legalMoves.begin(), legalMoves.end(), [&text](const Move& move)
             {
-                fromStr = cmd.substr(0, 2);
-                toStr = cmd.substr(2, 2);
-                if (cmd.size() == 5)
+                if (text.size() == 4 && move.getType() == MoveType::Promotion)
                 {
-                    promoType = parsePromotionChar(cmd[4]);
-                    hasExplicitPromo = true;
+                    return move.toString() == text + 'q';
                 }
-            }
-            else
-            {
-                fromStr = cmd;
-                std::string second;
-                if (!(iss >> second))
-                {
-                    std::cout << "Illegal move, try again.\n";
-                    continue;
-                }
-                toStr = toLowerString(second);
-                if (iss >> promoStr && !promoStr.empty())
-                {
-                    promoType = parsePromotionChar(promoStr[0]);
-                    hasExplicitPromo = true;
-                }
-            }
-
-            Position from = Position::fromAlgebraic(fromStr);
-            Position to = Position::fromAlgebraic(toStr);
-
-            if (!from.isValid() || !to.isValid())
-            {
-                std::cout << "Illegal move, try again.\n";
-                continue;
-            }
-
-            auto it = std::find_if(legalMoves.begin(), legalMoves.end(), [&](const Move& m)
-            {
-                if (m.getFrom() != from || m.getTo() != to)
-                {
-                    return false;
-                }
-                if (m.getType() == MoveType::Promotion)
-                {
-                    return m.getPromotion() == promoType;
-                }
-                return !hasExplicitPromo;
+                return move.toString() == text;
             });
-
             if (it != legalMoves.end())
             {
-                return PlayerAction{PlayerActionType::PlayMove, *it, {}};
+                return {PlayerActionType::PlayMove, *it};
             }
-
             std::cout << "Illegal move, try again.\n";
         }
     }
