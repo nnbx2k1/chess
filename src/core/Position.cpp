@@ -1,4 +1,5 @@
 #include "chess/core/Position.h"
+#include <ostream>
 
 namespace chess
 {

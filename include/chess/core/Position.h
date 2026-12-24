@@ -1,7 +1,7 @@
 #ifndef CHESS_CORE_POSITION_H
 #define CHESS_CORE_POSITION_H
 
-#include <ostream>
+#include <iosfwd>
 #include <string>
 
 namespace chess

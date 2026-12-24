@@ -1,5 +1,4 @@
 #include "chess/pieces/Queen.h"
-#include "chess/core/Board.h"
 
 namespace chess
 {

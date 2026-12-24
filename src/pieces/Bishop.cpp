@@ -1,5 +1,4 @@
 #include "chess/pieces/Bishop.h"
-#include "chess/core/Board.h"
 
 namespace chess
 {
