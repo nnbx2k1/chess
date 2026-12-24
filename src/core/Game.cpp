@@ -1,10 +1,46 @@
 #include "chess/core/Game.h"
+#include <cstddef>
 #include <exception>
 #include <filesystem>
 #include <fstream>
 
 namespace chess
 {
+    static Move parseSavedMove(const std::string& str)
+    {
+        if (str.size() != 4 && str.size() != 5)
+        {
+            return Move{};
+        }
+
+        Position from = Position::fromAlgebraic(str.substr(0, 2));
+        Position to = Position::fromAlgebraic(str.substr(2, 2));
+
+        if (str.size() == 5)
+        {
+            PieceType promo = PieceType::Queen;
+            switch (str[4])
+            {
+            case 'r':
+                promo = PieceType::Rook;
+                break;
+            case 'b':
+                promo = PieceType::Bishop;
+                break;
+            case 'n':
+                promo = PieceType::Knight;
+                break;
+            case 'q':
+            default:
+                promo = PieceType::Queen;
+                break;
+            }
+            return Move(from, to, MoveType::Promotion, promo);
+        }
+
+        return Move(from, to);
+    }
+
     Game::Game(
         std::unique_ptr<IPlayer> white,
         std::unique_ptr<IPlayer> black,
@@ -39,6 +75,24 @@ namespace chess
         out << (currentTurn_ == Color::White ? 'W' : 'B') << '\n';
         out << board_.serialize() << '\n';
         out << (ep.isValid() ? ep.toAlgebraic() : "-") << '\n';
+        out << snapshots_.size() << '\n';
+
+        auto moveIt = moveHistory_.begin();
+        for (const auto& snap : snapshots_)
+        {
+            const Position& snapEp = snap.first.getEnPassantTarget();
+            std::string moveStr = "-";
+            if (moveIt != moveHistory_.end())
+            {
+                moveStr = moveIt->toString();
+                ++moveIt;
+            }
+            out << (snap.second == Color::White ? 'W' : 'B') << ' '
+                << snap.first.serialize() << ' '
+                << (snapEp.isValid() ? snapEp.toAlgebraic() : "-") << ' '
+                << moveStr << '\n';
+        }
+
         return out.good();
     }
 
@@ -82,22 +136,78 @@ namespace chess
             }
         }
 
+        History<std::pair<Board, Color>> loadedSnapshots;
+        History<Move> loadedMoves;
+        std::size_t historyCount = 0;
+
+        if (in >> historyCount)
+        {
+            for (std::size_t i = 0; i < historyCount; ++i)
+            {
+                std::string snapTurn;
+                std::string snapFen;
+                std::string snapEpStr;
+                std::string moveStr;
+
+                if (!(in >> snapTurn >> snapFen >> snapEpStr >> moveStr))
+                {
+                    return false;
+                }
+                if (snapTurn != "W" && snapTurn != "B")
+                {
+                    return false;
+                }
+
+                Board snapBoard;
+                try
+                {
+                    snapBoard.deserialize(snapFen);
+                }
+                catch (const std::exception&)
+                {
+                    return false;
+                }
+
+                if (snapEpStr != "-")
+                {
+                    Position snapEp = Position::fromAlgebraic(snapEpStr);
+                    if (snapEp.isValid())
+                    {
+                        snapBoard.setEnPassantTarget(snapEp);
+                    }
+                }
+
+                Color snapColor = (snapTurn == "W") ? Color::White : Color::Black;
+                loadedSnapshots.push(std::make_pair(std::move(snapBoard), snapColor));
+
+                if (moveStr != "-")
+                {
+                    Move parsedMove = parseSavedMove(moveStr);
+                    if (!parsedMove.getFrom().isValid() || !parsedMove.getTo().isValid())
+                    {
+                        return false;
+                    }
+                    loadedMoves.push(parsedMove);
+                }
+            }
+        }
+
         board_ = std::move(loadedBoard);
         currentTurn_ = (turnStr == "W") ? Color::White : Color::Black;
-        snapshots_.clear();
+        snapshots_ = std::move(loadedSnapshots);
+        moveHistory_ = std::move(loadedMoves);
         return true;
     }
 
     void Game::run()
     {
         const std::string defaultSave = "saves/save.fen";
-        History<Move> moveHistory;
         std::string statusMessage = "Commands: <from> <to> [q|r|b|n], help <sq>, undo, save, quit (auto-saves to saves/save.fen)";
 
         while (true)
         {
             GameStatus status = board_.getGameStatus(currentTurn_);
-            const Move* lastMovePtr = moveHistory.empty() ? nullptr : &moveHistory.peek();
+            const Move* lastMovePtr = moveHistory_.empty() ? nullptr : &moveHistory_.peek();
             Position checkedKingPos;
             const Position* checkedKingPtr = nullptr;
 
@@ -171,9 +281,9 @@ namespace chess
                     auto previous = snapshots_.pop();
                     board_ = std::move(previous.first);
                     currentTurn_ = previous.second;
-                    if (!moveHistory.empty())
+                    if (!moveHistory_.empty())
                     {
-                        moveHistory.pop();
+                        moveHistory_.pop();
                     }
                     saveGame(defaultSave);
                     statusMessage = "Move undone.";
@@ -182,7 +292,7 @@ namespace chess
             }
 
             snapshots_.push(std::make_pair(board_, currentTurn_));
-            moveHistory.push(action.move);
+            moveHistory_.push(action.move);
             board_.movePiece(action.move);
             currentTurn_ = oppositeColor(currentTurn_);
             saveGame(defaultSave);

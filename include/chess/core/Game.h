@@ -21,6 +21,7 @@ namespace chess
         std::unique_ptr<IRenderer> renderer_;
         Color currentTurn_{Color::White};
         History<std::pair<Board, Color>> snapshots_;
+        History<Move> moveHistory_;
 
     public:
         Game(
